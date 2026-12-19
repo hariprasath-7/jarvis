@@ -1,0 +1,232 @@
+# JARVIS Implementation Roadmap
+
+## Delivery strategy
+
+Build a dependable vertical slice first. Do not build all folders, agent types, integrations, or UI pages before the first working flow. Every phase ends with tests, documentation, and a reviewable Git checkpoint.
+
+## Phase 0 — Product and environment discovery
+
+**Goal:** establish a reproducible baseline before coding.
+
+Tasks:
+- Choose repository name and check name/trademark conflicts before public branding.
+- Create a separate JARVIS repository.
+- Verify Python/uv, Node/npm, Git, and Ollama availability.
+- Select a supported Python version based on dependency compatibility.
+- Verify installed Ollama models and API health.
+- Decide initial local database and configuration format.
+- Inspect DAYMARK authentication, user model, API routes, task/project/milestone schemas, CORS, and deployment model.
+- Record gaps; do not assume authentication or multi-tenancy exists.
+
+Exit criteria:
+- Clean repository and baseline commit.
+- Environment report captured.
+- Product and architecture decisions recorded.
+- DAYMARK integration feasibility report completed.
+
+## Phase 1 — Open-source foundation and local chat
+
+**Goal:** a new user can run JARVIS locally and chat with a local model.
+
+Tasks:
+- Backend FastAPI application and configuration.
+- Frontend React/TypeScript application.
+- Health endpoint and provider status.
+- Provider interface and Ollama adapter.
+- Conversation/message persistence.
+- Streaming chat via SSE.
+- Basic chat UI and provider settings.
+- Clear provider errors, cancellation, and timeouts.
+- `.env.example`, setup guide, tests, CI baseline.
+
+Exit criteria:
+- Works without a cloud API key.
+- Conversations survive restart.
+- Streaming and failure cases tested.
+- Setup verified from a clean environment.
+
+## Phase 2 — Safe agent runtime and tool foundation
+
+**Goal:** allow bounded, inspectable tool use.
+
+Tasks:
+- Tool interface and schema validation.
+- Read-only sample tools.
+- Bounded execution loop and cancellation.
+- Tool-call traces and result verification.
+- Permission model and risk classification.
+- Approval request UI/API foundation.
+- Prompt-injection and untrusted-content tests.
+
+Exit criteria:
+- Invalid arguments are rejected.
+- Tool loops/timeouts are bounded.
+- Every execution is traceable.
+- No write tool runs without the required approval.
+
+## Phase 3 — DAYMARK discovery and read-only connector
+
+**Goal:** JARVIS can safely understand authorized DAYMARK information.
+
+Tasks:
+- Confirm DAYMARK auth and account ownership model.
+- Define supported API contract and integration credential flow.
+- Implement connector using HTTP APIs only.
+- Read current user's tasks, projects, and milestones where endpoints exist.
+- Add timeouts, retries, pagination, and rate-limit handling.
+- Add integration status and disconnect controls.
+- Add tenant isolation and cross-user access tests.
+
+Exit criteria:
+- JARVIS cannot read another user's DAYMARK data.
+- Connector does not access DAYMARK database directly.
+- Missing APIs are documented rather than simulated.
+- Read-only behaviour is clearly labelled.
+
+## Phase 4 — Daily planner and review
+
+**Goal:** produce useful plans grounded in actual user data.
+
+Tasks:
+- Collect user work hours, availability, preferences, and planning horizon.
+- Estimate duration only when clearly labelled as an estimate.
+- Prioritize using deadlines, importance, dependencies, and user goals.
+- Generate a proposed schedule with buffers and breaks.
+- Show reasons and source records.
+- Allow manual edits and plan approval.
+- Save plans and track planned-versus-completed outcomes.
+
+Exit criteria:
+- No invented tasks or deadlines.
+- User can inspect and edit the plan before applying it.
+- Plan generation is deterministic enough to test with fixtures.
+- Rescheduling is explicit and reversible where possible.
+
+## Phase 5 — DAYMARK write actions and approvals
+
+**Goal:** apply approved task/project changes through supported DAYMARK APIs.
+
+Tasks:
+- Verify write endpoints and auth scopes.
+- Add narrowly scoped create/update/complete tools only where APIs exist.
+- Require confirmation for writes.
+- Use idempotency where supported.
+- Record before/after details and API result.
+- Handle conflicts and partial failures.
+- Add undo/compensation strategy where feasible.
+
+Exit criteria:
+- No direct database writes.
+- Every write has user, action, target, approval, and result in audit history.
+- Failed writes are not reported as successful.
+- Destructive or ambiguous actions require explicit confirmation.
+
+## Phase 6 — Memory and research
+
+**Goal:** add user-controlled continuity and cited research.
+
+Tasks:
+- Memory item schema, retrieval, review/edit/delete/export.
+- User/project scope enforcement.
+- Search provider interface and one initial implementation.
+- Source retrieval, citations, dates, and saved research notes.
+- Treat retrieved content as untrusted.
+- Add evaluation examples for retrieval quality and citation correctness.
+
+Exit criteria:
+- Users can inspect and delete stored memory.
+- Research claims link to sources.
+- Provider quotas and costs are visible.
+- No cross-user memory retrieval.
+
+## Phase 7 — Reminders, notifications, focus
+
+**Goal:** reliable background productivity support.
+
+Tasks:
+- Persistent scheduler and worker.
+- One-time and recurring reminder models.
+- Time zones, quiet hours, snooze, and deduplication.
+- In-app notification inbox.
+- Delivery retries and status.
+- Focus timer and session records.
+- Document always-on host requirement for self-hosted reminders.
+
+Exit criteria:
+- Jobs survive application restart.
+- Duplicate delivery is controlled.
+- Delivery failures are visible and retry safely.
+- Time-zone and daylight-saving behaviour tested.
+
+## Phase 8 — Learning, workflows, project intelligence
+
+**Goal:** broaden the assistant after the core is reliable.
+
+Tasks:
+- Learning paths and practice/revision flows.
+- Project summaries and blockers grounded in connector data.
+- Small built-in workflow templates.
+- Workflow run history, pause, retry, and approval.
+- Analytics with transparent definitions.
+
+Exit criteria:
+- Every summary identifies its data source/time.
+- Automations have bounded permissions.
+- User can pause and inspect workflow runs.
+
+## Phase 9 — Desktop, advanced integrations, public release
+
+**Goal:** expand access and prepare stable public distribution.
+
+Tasks:
+- Tauri desktop packaging after web app stabilizes.
+- Optional calendar, GitHub, email, MCP integrations.
+- Optional voice interface.
+- Cross-platform installation testing.
+- Backup/restore, migration, upgrade and troubleshooting docs.
+- Security review and release checklist.
+- Choose license after reviewing dependencies and contribution goals.
+
+Exit criteria:
+- Reproducible install and upgrade path.
+- CI green on declared supported platforms.
+- Security and privacy docs published.
+- `v0.1.0` scope remains achievable; later capabilities ship in subsequent versions.
+
+## Priority order
+
+**Do first:** Phase 0 → Phase 1 → Phase 2.
+
+**Then:** Phase 3 → Phase 4 → Phase 5.
+
+**Later:** Phase 6 → Phase 7 → Phase 8 → Phase 9.
+
+Do not start desktop packaging, voice, multi-agent orchestration, or a visual automation builder before the core runtime, data model, permissions, and tests are stable.
+
+## Phase 0 status (2026-12-18)
+
+This section records progress against the original Phase 0 tasks above; the plan itself is unchanged.
+
+| Phase 0 item | Status | Evidence / note |
+|---|---|---|
+| Choose repository name and check name/trademark conflicts before public branding | Not verified | Repository is `D:\jarvis` with remote `origin`; trademark/name availability not checked |
+| Create a separate JARVIS repository | Verified | `D:\jarvis` is a separate Git repository from `D:\daymark`; no commits yet |
+| Verify Python/uv, Node/npm, Git, and Ollama availability | Done | `docs/ENVIRONMENT_REPORT.md` (Python 3.14.6, Node 24.18.0, npm 11.16.0, uv 0.5.9, Git 2.54.0, Ollama 0.40.14; Docker 29.7.2 optional) |
+| Select a supported Python version based on dependency compatibility | Partially done / proposed | Python 3.14.6 dev baseline with `>=3.12` proposed; registry compatibility researched; actual `uv lock` pending Phase 1 (ADR-013 Proposed) |
+| Verify installed Ollama models and API health | Partially done | API version and model tags verified (`qwen2.5-coder:3b`, `qwen2.5:1.5b`); generation/inference not exercised |
+| Decide initial local database and configuration format | Proposed | SQLite (ADR-006 baseline) and `JARVIS_` env config proposed (ADR-011 Proposed); `.env.example` created; no app configuration code yet |
+| Inspect DAYMARK authentication, user model, API routes, task/project/milestone schemas, CORS, and deployment model | Done (read-only) | `docs/DAYMARK_DISCOVERY_REPORT.md` — no auth/user ownership/tenancy currently exists; existing routes/schemas/deployment documented |
+| Record gaps; do not assume authentication or multi-tenancy exists | Done | Gaps recorded; DAYMARK Phase 3 integration is blocked on DAYMARK-side auth + user scoping |
+
+**Exit criteria status:**
+
+- Clean repository and baseline commit → working tree prepared; **baseline commit not created pending explicit approval (status as of 2026-12-18)**.
+- Environment report captured → done (`docs/ENVIRONMENT_REPORT.md`).
+- Product and architecture decisions recorded → baseline + Phase 0 companion docs + ADRs appended (`docs/DECISIONS.md`; proposed items pending approval).
+- DAYMARK integration feasibility report completed → done (`docs/DAYMARK_DISCOVERY_REPORT.md`; feasibility: not ready / blocked).
+
+**Engineering-foundation deliverables added in this pass:** PRD and feature specifications, architecture companions, security threat model, data/API/testing/release docs, `AGENTS.md`/`CLAUDE.md`, scoped rules, 12 skills, 4 read-only subagents, 4 deterministic hooks, verification scripts, GitHub issue/PR templates, and CI workflow proposal. **No application implementation (Phase 1) has started.**
+
+## Phase 0.1 clarification — Phase 4 independence (2026-12-18)
+
+JARVIS daily and weekly planning (Phase 4) can proceed using local or user-entered data (tasks, goals, availability, preferences) while DAYMARK integration remains blocked on DAYMARK-side authentication, user ownership, scoped credentials, and tenant-isolation prerequisites. DAYMARK remains optional: Phase 4 must not be blocked on DAYMARK availability, and JARVIS must remain useful without DAYMARK. Phase 3 (DAYMARK read-only) and Phase 5 (DAYMARK writes) stay blocked until those external prerequisites exist. Original roadmap ordering and phases above are preserved unchanged.

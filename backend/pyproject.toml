@@ -1,0 +1,36 @@
+[project]
+name = "jarvis-backend"
+version = "0.1.0"
+description = "JARVIS local-first personal AI assistant backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.3",
+    "uvicorn[standard]==0.58.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "httpx==0.29.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

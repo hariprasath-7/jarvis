@@ -1,0 +1,64 @@
+name: Feature request
+description: Propose a new capability or improvement for JARVIS
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before proposing a feature, check docs/PRD.md, docs/PRODUCT_SPEC.md, and docs/IMPLEMENTATION_ROADMAP.md.
+        JARVIS has an explicit phase order and MVP scope; proposals outside the current phase may be kept for later roadmap consideration.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What user problem does this solve? Who is affected?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you want, including how success is verified.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Where does this fit the roadmap?
+      options:
+        - Phase 1 — local chat/MVP
+        - Phase 2 — agent runtime and tools
+        - Phase 3 — DAYMARK read-only (blocked on DAYMARK auth)
+        - Phase 4 — planner
+        - Phase 5 — DAYMARK writes (blocked on DAYMARK auth)
+        - Phase 6 — memory and research
+        - Phase 7 — reminders, notifications, focus
+        - Phase 8 — learning, workflows, project intelligence
+        - Phase 9 — desktop, advanced integrations, public release
+        - Not sure / outside current roadmap
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy, security, and cost considerations
+      description: Does this touch user data, cloud providers, tools/approvals, integrations, or paid services?
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked existing documentation and open issues for duplicates.
+          required: true
+        - label: This proposal does not require DAYMARK database access or a mandatory paid/cloud service for core local use.
+          required: true
