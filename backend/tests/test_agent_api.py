@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.providers.base import ProviderChunk, ProviderToolCall
 
-from .conftest import parse_sse
+from .conftest import authenticated_client, parse_sse
 
 
 class AgentProvider:
@@ -58,7 +58,7 @@ def test_api_streams_tool_events_and_persists_traces(make_settings):
         ]
     )
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         response = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",
@@ -95,6 +95,11 @@ def test_api_streams_tool_events_and_persists_traces(make_settings):
         assert [spec.name for spec in provider.tool_offers[0]] == [
             "calculator",
             "current_datetime",
+            "daymark_get_project",
+            "daymark_get_task",
+            "daymark_list_project_milestones",
+            "daymark_list_projects",
+            "daymark_list_tasks",
             "text_analyzer",
         ]
         assert [message.role for message in provider.calls[1]] == [
@@ -113,7 +118,7 @@ def test_api_tool_error_event_is_streamed_and_traced(make_settings):
         ]
     )
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         response = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",
@@ -141,7 +146,7 @@ def test_api_clear_messages_removes_traces_and_keeps_ordinary_chat(make_settings
         ]
     )
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         first = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",

@@ -1,15 +1,32 @@
 import { useCallback, useState } from "react";
 
+import { AuthScreen } from "./features/auth/AuthScreen";
+import type { AuthUser } from "./features/auth/api";
+import { useAuth } from "./features/auth/useAuth";
 import { Composer } from "./features/chat/components/Composer";
 import { MessageList } from "./features/chat/components/MessageList";
 import { ProviderBadge } from "./features/chat/components/ProviderBadge";
 import { Sidebar } from "./features/chat/components/Sidebar";
 import { ToolActivityPanel } from "./features/chat/components/ToolActivityPanel";
 import { useChat } from "./features/chat/useChat";
+import { DaymarkDataPanel } from "./features/integrations/DaymarkDataPanel";
 
-function App() {
+interface AuthenticatedAppProps {
+  user: AuthUser;
+  onLogout: () => Promise<void>;
+  loggingOut: boolean;
+  authError: string | null;
+}
+
+function AuthenticatedApp({
+  user,
+  onLogout,
+  loggingOut,
+  authError,
+}: AuthenticatedAppProps) {
   const chat = useChat();
   const [inputKey, setInputKey] = useState(0);
+  const [daymarkDataOpen, setDaymarkDataOpen] = useState(false);
 
   const refreshHealth = useCallback(() => {
     void chat.refreshHealth();
@@ -42,7 +59,16 @@ function App() {
         }}
         onNewConversation={handleNewConversation}
         disabled={chat.isGenerating}
+        userEmail={user.email}
+        onLogout={() => {
+          void onLogout();
+        }}
+        loggingOut={loggingOut}
+        onBrowseDaymarkData={() => setDaymarkDataOpen(true)}
       />
+      {daymarkDataOpen ? (
+        <DaymarkDataPanel onClose={() => setDaymarkDataOpen(false)} />
+      ) : null}
 
       <main className="chat-panel">
         <header className="chat-header">
@@ -70,6 +96,13 @@ function App() {
             </button>
           </div>
         </header>
+
+        {authError ? (
+          <div className="error-banner" role="alert">
+            <span className="notice-icon" aria-hidden="true">!</span>
+            <p>{authError}</p>
+          </div>
+        ) : null}
 
         {!chat.healthLoading && chat.provider && !providerAvailable ? (
           <div className="provider-notice" role="status">
@@ -124,6 +157,83 @@ function App() {
         />
       </main>
     </div>
+  );
+}
+
+function App() {
+  const auth = useAuth();
+
+  if (auth.phase === "loading") {
+    return (
+      <div className="auth-shell">
+        <div className="auth-ambient" aria-hidden="true" />
+        <main className="auth-card auth-status-card" aria-live="polite">
+          <p className="auth-checking">Checking secure session…</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (auth.phase === "error") {
+    return (
+      <div className="auth-shell">
+        <div className="auth-ambient" aria-hidden="true" />
+        <main className="auth-card auth-status-card" aria-labelledby="auth-error-title">
+          <div className="auth-brand">
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="presentation" focusable="false">
+                <path d="M12 2.5 4.5 6.7v10.6L12 21.5l7.5-4.2V6.7L12 2.5Zm0 2.3 5.3 3v2.4L12 7.2 6.7 10.2V7.8L12 4.8Zm-4.6 8.1L12 15.8l4.6-2.9v2.6L12 18.5l-4.6-3v-2.6Z" />
+              </svg>
+            </span>
+            <div>
+              <p className="auth-kicker">JARVIS</p>
+              <p className="auth-tagline">Local-first assistant</p>
+            </div>
+          </div>
+          <div className="auth-heading">
+            <h1 id="auth-error-title">JARVIS is unavailable</h1>
+            <p>{auth.error ?? "Could not reach the JARVIS backend."}</p>
+          </div>
+          <button type="button" className="auth-submit" onClick={auth.retry}>
+            Retry
+          </button>
+        </main>
+      </div>
+    );
+  }
+
+  if (auth.phase === "setup") {
+    return (
+      <AuthScreen
+        mode="setup"
+        pending={auth.pending}
+        error={auth.error}
+        notice={auth.notice}
+        onSubmit={(email, password, code) => auth.setup(email, password, code ?? "")}
+      />
+    );
+  }
+
+  if (auth.phase === "login" || !auth.user) {
+    return (
+      <AuthScreen
+        mode="login"
+        pending={auth.pending}
+        error={auth.error}
+        notice={auth.notice}
+        onSubmit={auth.login}
+      />
+    );
+  }
+
+  return (
+    <AuthenticatedApp
+      key={auth.user.id}
+      user={auth.user}
+      onLogout={auth.logout}
+      loggingOut={auth.loggingOut}
+      authError={auth.error}
+    />
   );
 }
 

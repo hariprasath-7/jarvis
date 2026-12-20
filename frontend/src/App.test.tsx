@@ -79,12 +79,48 @@ function installFetchMock(overrides?: {
       body: typeof init?.body === "string" ? init.body : undefined,
     });
 
+    if (url.endsWith("/auth/setup-status") && method === "GET") {
+      return jsonResponse({ setup_required: false });
+    }
+    if (url.endsWith("/auth/me") && method === "GET") {
+      return jsonResponse({
+        user: {
+          id: "user-1",
+          email: "owner@example.com",
+          created_at: "2026-12-20T10:00:00Z",
+          last_login_at: null,
+        },
+        csrf_token: "csrf-test-token",
+      });
+    }
+    if (url.endsWith("/auth/logout") && method === "POST") {
+      return new Response(null, { status: 204 });
+    }
     if (url.endsWith("/health")) {
       return jsonResponse({
         status: "ok",
         service: "jarvis",
         mode: "chat",
         provider,
+      });
+    }
+    if (url.endsWith("/integrations/daymark/status")) {
+      return jsonResponse({
+        provider: "daymark",
+        display_name: "DAYMARK",
+        status: "not_configured",
+        read_only: true,
+        connected: false,
+        credential_configured: false,
+        contract_verified: true,
+        credential_storage_ready: true,
+        supported_capabilities: ["tasks:read", "projects:read", "milestones:read"],
+        missing_prerequisites: [],
+        last_validated_at: null,
+        last_validation_attempt_at: null,
+        last_error_category: null,
+        retry_after_seconds: null,
+        message: "DAYMARK is not connected. Add a read-only DAYMARK integration credential to connect.",
       });
     }
     if (url.endsWith("/conversations") && method === "GET") {
@@ -359,6 +395,17 @@ describe("JARVIS chat app", () => {
     expect(screen.getByText("Tool activity")).toBeInTheDocument();
     expect(screen.getByText("Analyzing text")).toBeInTheDocument();
     expect(screen.getByText("3 words, 17 characters")).toBeInTheDocument();
+  });
+
+  it("shows honest DAYMARK not-configured read-only state with secure credential entry", async () => {
+    installFetchMock();
+    render(<App />);
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    expect(screen.getByText("Read-only")).toBeInTheDocument();
+    expect(screen.getByText("DAYMARK")).toBeInTheDocument();
+    expect(screen.getByLabelText("DAYMARK credential")).toHaveAttribute("type", "password");
+    expect(screen.getByRole("button", { name: "Connect DAYMARK" })).toBeDisabled();
+    expect(screen.queryByText("Connected")).not.toBeInTheDocument();
   });
 
   it("starts a new conversation and clears messages", async () => {

@@ -33,8 +33,16 @@ class PreparedTurn:
 class ChatService:
     """Coordinates persistence, the bounded agent runtime, and SSE streaming."""
 
-    def __init__(self, db: Database, runtime: AgentRuntime | None = None) -> None:
+    def __init__(
+        self,
+        db: Database,
+        owner_scope: str,
+        runtime: AgentRuntime | None = None,
+    ) -> None:
+        if not owner_scope or not owner_scope.strip():
+            raise ValueError("owner_scope is required.")
         self.db = db
+        self.owner_scope = owner_scope
         if runtime is None:
             registry = build_default_registry()
             runtime = AgentRuntime(registry, ToolExecutor(registry))
@@ -53,7 +61,7 @@ class ChatService:
                 "JARVIS_OLLAMA_MODEL is not configured. Set it to an installed Ollama model."
             )
         with self.db.session() as session:
-            service = ConversationService(session)
+            service = ConversationService(session, self.owner_scope)
             conversation = service.get(conversation_id)
             user_message = service.append_message(conversation, "user", content)
             history = [
@@ -70,7 +78,7 @@ class ChatService:
 
     def _record_trace(self, record: ToolExecutionRecord) -> None:
         with self.db.session() as session:
-            TraceService(session).record(record)
+            TraceService(session, self.owner_scope).record(record)
 
     async def stream_turn(
         self,
@@ -95,6 +103,7 @@ class ChatService:
                 messages=turn.history,
                 provider=provider,
                 trace_recorder=self._record_trace,
+                owner_scope=self.owner_scope,
             ):
                 if event.event == "delta":
                     yield format_sse("delta", event.data)
@@ -109,7 +118,7 @@ class ChatService:
             if completed_content is None or not completed_content.strip():
                 raise ProviderUnavailableError("The model returned an empty response.")
             with self.db.session() as session:
-                service = ConversationService(session)
+                service = ConversationService(session, self.owner_scope)
                 conversation = service.get(turn.conversation_id)
                 assistant = service.append_message(
                     conversation,

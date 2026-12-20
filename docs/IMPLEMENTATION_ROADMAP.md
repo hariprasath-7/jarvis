@@ -230,3 +230,39 @@ This section records progress against the original Phase 0 tasks above; the plan
 ## Phase 0.1 clarification — Phase 4 independence (2026-12-18)
 
 JARVIS daily and weekly planning (Phase 4) can proceed using local or user-entered data (tasks, goals, availability, preferences) while DAYMARK integration remains blocked on DAYMARK-side authentication, user ownership, scoped credentials, and tenant-isolation prerequisites. DAYMARK remains optional: Phase 4 must not be blocked on DAYMARK availability, and JARVIS must remain useful without DAYMARK. Phase 3 (DAYMARK read-only) and Phase 5 (DAYMARK writes) stay blocked until those external prerequisites exist. Original roadmap ordering and phases above are preserved unchanged.
+
+## Phase 3.3 status (2026-12-20)
+
+DAYMARK Phase 3.3/3.4 implemented user accounts, tenant ownership, and read-only `dmi_...` integration credentials with the `/api/v1/integrations/external/` API. JARVIS Phase 3.3 connector foundation now implements:
+
+- Server-side credential encryption (AES-256-GCM; `JARVIS_DAYMARK_CREDENTIAL_ENCRYPTION_KEY`, fail-closed when unavailable), owner-scoped credential persistence (`integration_credentials` table), and session-free GET-only HTTP client.
+- Connection-management API: `GET /api/v1/integrations/daymark/status`, `PUT/DELETE /api/v1/integrations/daymark/credentials`, `POST /api/v1/integrations/daymark/validate`.
+- Real validation via `GET /api/v1/integrations/external/projects?page=1&page_size=1`, safe error mapping, and status states (`not_configured`, `configured`, `connected`, `invalid_credentials`, `insufficient_scope`, `account_disabled`, `unavailable`, `error`).
+- Sidebar management UI (masked input, validate, replace, confirmed disconnect, error states) and backend/frontend tests.
+
+**Remaining for Phase 3:** DAYMARK task/project/milestone retrieval APIs and agent-facing read-only capabilities (next phase). **Blocker:** JARVIS has no multi-user authentication/session/CSRF system; integration routes use the existing implicit local single-user owner scope through `require_owner_scope()` and must stay on loopback until an authentication phase replaces it. Original Phase 3 outline above is unchanged; see [DAYMARK_INTEGRATION.md](DAYMARK_INTEGRATION.md) and ADR-020.
+
+
+## Phase 3.4 status (2026-12-20)
+
+JARVIS authentication, session management, and CSRF security are implemented:
+
+- Minimal `users` and `user_sessions` tables added additively; existing conversations, tool traces, and DAYMARK credentials preserved. Unambiguous legacy `owner_scope = 'local'` rows are migrated atomically to the initial owner during bootstrap; any remaining `local` rows after an owner exists stay hidden for explicit operator reassignment.
+- Deliberate one-time bootstrap requiring server-side `JARVIS_BOOTSTRAP_TOKEN` (fail closed when unset; registration disabled by default), Argon2id passwords, opaque server-side sessions with SHA-256 token digests, HttpOnly `SameSite=Lax` cookie (`Secure` enforced in production, configurable lifetime), login/logout/session restoration, refresh token rotation, expiry/revocation/disabled-account rejection, and bounded in-process rate limiting on login/setup (`429` + `Retry-After`; multi-worker limitation documented).
+- Session-bound `X-CSRF-Token` CSRF protection with constant-time validation on all authenticated mutations; trusted-origin checks for login/setup/logout/refresh; all private API routes require authentication (public: health, setup-status, setup, login).
+- `require_owner_scope()` now returns the authenticated user ID; DAYMARK credential operations and conversations/traces are owner-scoped with API-level two-user isolation tests.
+- React setup/login/session-restoration/logout experience with in-memory CSRF state and no session token access from JavaScript; backend and frontend tests updated/expanded.
+
+**Still pending:** DAYMARK task/project/milestone retrieval APIs and agent tools (next phase); no OAuth/email-reset/RBAC/admin UI or distributed/shared rate-limit store yet. Passing automated tests is not a production-readiness claim; TLS/reverse-proxy/origin configuration and backup/recovery operations remain operator responsibilities. See [ARCHITECTURE.md](ARCHITECTURE.md) and ADR-021/ADR-022/ADR-023 in [DECISIONS.md](DECISIONS.md).
+
+## Phase 3.5 status (2026-12-20)
+
+DAYMARK read-only retrieval is implemented (GET-only; no write integration):
+
+- Authenticated JARVIS endpoints: `GET /api/v1/integrations/daymark/tasks`, `GET .../tasks/{task_id}`, `GET .../projects`, `GET .../projects/{project_id}`, `GET .../projects/{project_id}/milestones`, `GET .../projects/{project_id}/milestones/{milestone_id}`. Owner identity derives only from the authenticated session; stored credentials are decrypted server-side; client-supplied owner IDs are never accepted.
+- Typed Pydantic validation of the documented DAYMARK `TaskRead`, `ProjectRead`, `ProjectMilestoneRead`, and pagination envelopes; bounded pagination (`page >= 1`, `page_size` 1–100 default 25); documented filters/sort fields only; 1 MB response cap; strict failure (`daymark_invalid_response`/`daymark_unexpected_response`) on malformed or mismatched responses; safe mapping for 401/403/404/405/422/429/5xx/timeouts/network/redirects with no raw bodies or retries.
+- Frontend `DaymarkDataPanel` read-only browser launched from the connected DAYMARK card: Tasks/Projects tabs, pagination, expandable task/project/milestone details, loading/empty/error/disconnected states, accessible modal/tab controls, in-memory only state cleared on close/logout/account change.
+- Five read-only agent tools (`daymark_list_tasks`, `daymark_get_task`, `daymark_list_projects`, `daymark_get_project`, `daymark_list_project_milestones`) using server-propagated authenticated owner context (`tools/context.py`), strict argument schemas, bounded agent page sizes (max 25), and existing read-only/approval/timeout boundaries.
+- No live DAYMARK verification or browser manual walkthrough was performed; automated tests use mocked upstream responses. DAYMARK write operations, sync/polling/webhooks, and distributed caching remain out of scope.
+
+**Next:** Phase 4 planning features using local/user-entered data (or JARVIS-side integrations), plus optional hardening (shared rate-limit/session backend for multi-worker deployments, password recovery workflow, operator audit tooling). See [DAYMARK_INTEGRATION.md](DAYMARK_INTEGRATION.md) and ADR-024 in [DECISIONS.md](DECISIONS.md).

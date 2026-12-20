@@ -1,4 +1,5 @@
 import type { ConversationSummary } from "../types";
+import { DaymarkStatusCard } from "../../integrations/DaymarkStatusCard";
 
 interface SidebarProps {
   conversations: ConversationSummary[];
@@ -6,6 +7,10 @@ interface SidebarProps {
   onSelect: (id: string) => void;
   onNewConversation: () => void;
   disabled?: boolean;
+  userEmail?: string;
+  onLogout?: () => void;
+  loggingOut?: boolean;
+  onBrowseDaymarkData?: () => void;
 }
 
 export function Sidebar({
@@ -14,6 +19,10 @@ export function Sidebar({
   onSelect,
   onNewConversation,
   disabled = false,
+  userEmail,
+  onLogout,
+  loggingOut = false,
+  onBrowseDaymarkData,
 }: SidebarProps) {
   return (
     <aside className="sidebar" aria-label="Conversations">
@@ -66,7 +75,25 @@ export function Sidebar({
         )}
       </nav>
 
-      <p className="sidebar-footnote">Private to this device · Ollama local mode</p>
+      <DaymarkStatusCard onBrowseData={onBrowseDaymarkData} />
+
+      {userEmail && onLogout ? (
+        <div className="account-box">
+          <span className="account-email" title={userEmail}>
+            {userEmail}
+          </span>
+          <button
+            type="button"
+            className="logout-button"
+            onClick={onLogout}
+            disabled={loggingOut}
+          >
+            {loggingOut ? "Signing out…" : "Log out"}
+          </button>
+        </div>
+      ) : null}
+
+      <p className="sidebar-footnote">Private to your account · Ollama local mode</p>
     </aside>
   );
 }

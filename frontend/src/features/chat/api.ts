@@ -9,6 +9,7 @@ import type {
   StreamToolResultPayload,
   StreamToolStartPayload,
 } from "./types";
+import { attachCsrf, notifyUnauthorized } from "../auth/session";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "/api/v1").replace(/\/+$/, "");
 
@@ -43,14 +44,24 @@ function errorFromPayload(payload: unknown, status: number): ApiError {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", headers.get("Accept") ?? "application/json");
+  attachCsrf(headers, init?.method);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, init);
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
   } catch {
     throw new ApiError(
       "network_error",
       "Could not reach the JARVIS backend. Ensure the backend is running.",
     );
+  }
+  if (response.status === 401) {
+    notifyUnauthorized();
   }
   if (!response.ok) {
     let payload: unknown = null;
@@ -167,14 +178,20 @@ export async function streamMessage(
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    Accept: "text/event-stream",
+  });
+  attachCsrf(headers, "POST");
   let response: Response;
   try {
     response = await fetch(
       `${API_BASE}/conversations/${encodeURIComponent(conversationId)}/messages`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        headers,
         body: JSON.stringify({ content }),
+        credentials: "include",
         signal,
       },
     );
@@ -188,6 +205,9 @@ export async function streamMessage(
     );
   }
 
+  if (response.status === 401) {
+    notifyUnauthorized();
+  }
   if (!response.ok) {
     let payload: unknown = null;
     try {

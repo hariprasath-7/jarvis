@@ -342,7 +342,7 @@ def test_trace_service_persists_traces_with_conversation(tmp_path):
     executor = ToolExecutor(build_default_registry())
 
     with db.session() as session:
-        conversations = ConversationService(session)
+        conversations = ConversationService(session, "test-owner")
         conversation = conversations.create("Trace test")
         conversation_id = conversation.id
 
@@ -355,7 +355,7 @@ def test_trace_service_persists_traces_with_conversation(tmp_path):
         )
     )
     with db.session() as session:
-        trace = TraceService(session).record(record)
+        trace = TraceService(session, "test-owner").record(record)
         assert trace.tool_name == "calculator"
         assert trace.status == "success"
         assert trace.request_id == "req-1"
@@ -364,7 +364,7 @@ def test_trace_service_persists_traces_with_conversation(tmp_path):
         assert trace.result["data"]["result"] == 9
 
     with db.session() as session:
-        conversations = ConversationService(session)
+        conversations = ConversationService(session, "test-owner")
         traces = conversations.tool_executions(conversation_id)
         assert len(traces) == 1
         assert traces[0].tool_name == "calculator"

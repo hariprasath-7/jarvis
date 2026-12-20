@@ -10,12 +10,15 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .agent.runtime import AgentRuntime
+from .api.auth_routes import router as auth_router
 from .api.routes import router
 from .config import Settings, get_settings
 from .database import Database
 from .errors import AppError, error_envelope
+from .integrations.daymark import DaymarkHttpClient, DaymarkIntegrationService
 from .providers.base import ModelProvider
 from .providers.ollama import OllamaProvider
+from .rate_limit import InMemoryRateLimiter
 from .tools import ToolExecutor, ToolRegistry, build_default_registry
 
 logger = logging.getLogger("jarvis")
@@ -51,12 +54,16 @@ def create_app(
     provider: ModelProvider | None = None,
     registry: ToolRegistry | None = None,
     runtime: AgentRuntime | None = None,
+    daymark_http_client: DaymarkHttpClient | None = None,
 ) -> FastAPI:
     app_settings = settings or get_settings()
     database = Database(app_settings.database_url)
     database.create_schema()
     active_provider = provider or build_provider(app_settings)
-    tool_registry = registry or build_default_registry()
+    daymark_integration = DaymarkIntegrationService(
+        database, app_settings, http_client=daymark_http_client
+    )
+    tool_registry = registry or build_default_registry(daymark_service=daymark_integration)
     tool_executor = ToolExecutor(tool_registry)
     agent_runtime = runtime or AgentRuntime(
         tool_registry,
@@ -67,8 +74,11 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        yield
-        database.dispose()
+        try:
+            yield
+        finally:
+            await daymark_integration.aclose()
+            database.dispose()
 
     app = FastAPI(
         title="JARVIS",
@@ -82,15 +92,22 @@ def create_app(
     app.state.registry = tool_registry
     app.state.tool_executor = tool_executor
     app.state.agent_runtime = agent_runtime
+    app.state.daymark_integration = daymark_integration
+    app.state.auth_rate_limiter = InMemoryRateLimiter()
 
     origins = app_settings.cors_origin_list
     if origins:
+        if any(origin == "*" for origin in origins):
+            raise ValueError(
+                "JARVIS_CORS_ORIGINS must list explicit origins; wildcard is not allowed "
+                "with credentialed requests."
+            )
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
-            allow_credentials=False,
-            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Content-Type", "Accept"],
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Content-Type", "Accept", "X-CSRF-Token"],
         )
 
     @app.exception_handler(AppError)
@@ -98,6 +115,7 @@ def create_app(
         return JSONResponse(
             status_code=exc.status_code,
             content=error_envelope(exc.code, exc.message, exc.details),
+            headers=exc.headers or None,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -139,6 +157,7 @@ def create_app(
             content=error_envelope("internal_error", "An unexpected error occurred."),
         )
 
+    app.include_router(auth_router)
     app.include_router(router)
     return app
 

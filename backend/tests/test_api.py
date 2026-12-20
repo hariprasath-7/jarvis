@@ -6,7 +6,7 @@ from app.errors import ProviderTimeoutError, ProviderUnavailableError
 from app.main import create_app
 from app.providers.base import ChatMessage
 
-from .conftest import FakeProvider, parse_sse
+from .conftest import FakeProvider, authenticated_client, parse_sse
 
 
 def _create_conversation(client: TestClient) -> str:
@@ -138,7 +138,7 @@ def test_provider_failure_streams_error_and_does_not_persist_assistant(
 ):
     provider = fake_provider_factory(error=ProviderUnavailableError("Ollama is unavailable."))
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         response = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",
@@ -157,7 +157,7 @@ def test_provider_failure_streams_error_and_does_not_persist_assistant(
 def test_provider_timeout_streams_timeout_error(make_settings, fake_provider_factory):
     provider = fake_provider_factory(error=ProviderTimeoutError("Timed out."))
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         response = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",
@@ -171,7 +171,7 @@ def test_provider_timeout_streams_timeout_error(make_settings, fake_provider_fac
 def test_missing_model_configuration_returns_503_envelope(make_settings):
     provider = FakeProvider(model="")
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         conversation_id = _create_conversation(client)
         response = client.post(
             f"/api/v1/conversations/{conversation_id}/messages",
@@ -212,7 +212,7 @@ def test_health_reports_unavailable_provider(make_settings):
         health_available=False,
     )
     app = create_app(settings=make_settings(), provider=provider)
-    with TestClient(app) as client:
+    with authenticated_client(app) as client:
         payload = client.get("/api/v1/health").json()
         assert payload["provider"]["available"] is False
         assert payload["provider"]["status"] == "unavailable"

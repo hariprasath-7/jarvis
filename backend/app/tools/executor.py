@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from ..database import utcnow
 from .base import ToolExecutionError, ToolPermission, ToolResult, UnknownToolError
+from .context import ToolContext, reset_current_tool_context, set_current_tool_context
 from .registry import ToolRegistry
 
 
@@ -62,6 +63,7 @@ class ToolExecutor:
         request_id: str | None = None,
         conversation_id: str | None = None,
         approved: bool = False,
+        owner_scope: str | None = None,
     ) -> ToolExecutionRecord:
         started_at = utcnow()
         start_perf = perf_counter()
@@ -131,6 +133,16 @@ class ToolExecutor:
 
         validated_arguments = validated.model_dump()
         timeout = tool.timeout_seconds or self.default_timeout_seconds
+        context_token = None
+        if owner_scope is not None:
+            clean_owner = owner_scope.strip() if isinstance(owner_scope, str) else ""
+            if not clean_owner:
+                return finish(
+                    "error",
+                    arguments=validated_arguments,
+                    error=f"Tool '{tool_name}' has an invalid owner context.",
+                )
+            context_token = set_current_tool_context(ToolContext(owner_scope=clean_owner))
         try:
             result = await asyncio.wait_for(tool.execute(validated), timeout=timeout)
         except TimeoutError:
@@ -147,6 +159,9 @@ class ToolExecutor:
                 arguments=validated_arguments,
                 error=f"Tool '{tool_name}' failed during execution.",
             )
+        finally:
+            if context_token is not None:
+                reset_current_tool_context(context_token)
         if not isinstance(result, ToolResult):
             return finish(
                 "error",

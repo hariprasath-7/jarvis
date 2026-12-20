@@ -1,9 +1,108 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+)
+
+_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PASSWORD_MIN_LENGTH = 12
+PASSWORD_MAX_LENGTH = 256
+
+
+def normalize_email_identifier(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Enter a valid email address.")
+    cleaned = value.strip().lower()
+    if not cleaned or len(cleaned) > 254 or any(ch.isspace() for ch in cleaned):
+        raise ValueError("Enter a valid email address.")
+    return cleaned
+
+
+def validate_new_email(value: object) -> str:
+    cleaned = normalize_email_identifier(value)
+    if not _EMAIL_PATTERN.fullmatch(cleaned):
+        raise ValueError("Enter a valid email address.")
+    return cleaned
+
+
+def validate_new_password(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    if len(value) < PASSWORD_MIN_LENGTH:
+        raise ValueError(
+            f"Password must be at least {PASSWORD_MIN_LENGTH} characters long."
+        )
+    if len(value) > PASSWORD_MAX_LENGTH:
+        raise ValueError(
+            f"Password must be at most {PASSWORD_MAX_LENGTH} characters long."
+        )
+    if not value.strip():
+        raise ValueError("Password must not be blank.")
+    return value
+
+
+class SetupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=1, max_length=254)
+    password: SecretStr
+    bootstrap_token: SecretStr = Field(repr=False)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def validate_email(cls, value: object) -> str:
+        return validate_new_email(value)
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def validate_password(cls, value: object) -> object:
+        return validate_new_password(value)
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=1, max_length=254)
+    password: SecretStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> str:
+        return normalize_email_identifier(value)
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def bound_password_length(cls, value: object) -> object:
+        if isinstance(value, str) and len(value) > PASSWORD_MAX_LENGTH:
+            raise ValueError("Invalid email or password.")
+        return value
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    created_at: datetime
+    last_login_at: datetime | None = None
+
+
+class AuthSessionResponse(BaseModel):
+    user: UserPublic
+    csrf_token: str
+
+
+class SetupStatusResponse(BaseModel):
+    setup_required: bool
 
 
 class MessageCreate(BaseModel):

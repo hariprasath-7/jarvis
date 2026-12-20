@@ -54,6 +54,7 @@ class AgentRuntime:
         messages: Sequence[ChatMessage],
         provider: ModelProvider,
         trace_recorder: Callable[[ToolExecutionRecord], None] | None = None,
+        owner_scope: str | None = None,
     ) -> AsyncIterator[AgentEvent]:
         history = list(messages)
         tool_specs = self.tool_specs()
@@ -155,6 +156,7 @@ class AgentRuntime:
                     request_id=request_id,
                     conversation_id=conversation_id,
                     approved=False,
+                    owner_scope=owner_scope,
                 )
                 if trace_recorder is not None:
                     try:
